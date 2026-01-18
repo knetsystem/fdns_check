@@ -1,0 +1,21 @@
+[Unit]
+Description=K-Net FDNS checks (podman) -> node_exporter textfile
+# Ensure the textfile dir exists before running
+RequiresMountsFor=/var/lib/node_exporter/textfile_collector
+
+[Service]
+Type=oneshot
+# Container image tag (adjust to whatever you build/tag)
+Environment=IMAGE=knet-fdns-check:latest
+# Textfile output
+Environment=TEXTFILE_DIR=/var/lib/node_exporter/textfile_collector
+Environment=OUTFILE=/var/lib/node_exporter/textfile_collector/knet_fdns.prom
+
+# Atomic write: write to temp, then mv to final (no torn reads)
+ExecStart=/bin/bash -o pipefail -c '\
+  tmp="$TEXTFILE_DIR/.knet_fdns.prom.$$"; \
+  /usr/bin/podman run --rm --network=host \
+    "$IMAGE" > "$tmp" && \
+  mv -f "$tmp" "$OUTFILE" \
+'
+
